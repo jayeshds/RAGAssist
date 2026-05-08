@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cohere RAG Chat</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg: #0f172a;
+            --sidebar: #020617;
+            --card: #1e293b;
+            --primary: #38bdf8;
+            --gradient: linear-gradient(135deg, #38bdf8, #818cf8);
+            --text: #f1f5f9;
+            --muted: #94a3b8;
+            --border: rgba(255, 255, 255, 0.08);
+        }
+
+        /* GLOBAL */
+        body {
+            margin: 0;
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            display: flex;
+            height: 100vh;
+        }
+
+        /* SIDEBAR */
+        .sidebar {
+            width: 260px;
+            background: var(--sidebar);
+            padding: 20px;
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .sidebar h2 {
+            font-size: 18px;
+            margin: 0;
+            background: var(--gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .sidebar-btn {
+            background: var(--card);
+            border: 1px solid var(--border);
+            color: white;
+            padding: 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            text-align: center;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .sidebar-btn:hover {
+            background: var(--gradient);
+            color: #020617;
+            font-weight: 600;
+        }
+
+        .upload-section {
+            border-top: 1px solid var(--border);
+            padding-top: 20px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .config {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .config input {
+            background: #0f172a;
+            border: 1px solid var(--border);
+            padding: 10px;
+            border-radius: 8px;
+            color: white;
+        }
+
+        .config select {
+            background: #0f172a;
+            border: 1px solid var(--border);
+            padding: 10px;
+            border-radius: 8px;
+            color: white;
+            min-height: 120px;
+        }
+
+        .multi-select {
+            position: relative;
+        }
+
+        .multi-select-btn {
+            width: 100%;
+            background: #0f172a;
+            border: 1px solid var(--border);
+            padding: 10px 12px;
+            border-radius: 8px;
+            color: white;
+            text-align: left;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .multi-select-btn::after {
+            content: '▾';
+            color: var(--muted);
+            font-size: 12px;
+            flex-shrink: 0;
+        }
+
+        .multi-select-label {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .multi-select-menu {
+            position: absolute;
+            top: calc(100% + 6px);
+            left: 0;
+            right: 0;
+            display: none;
+            flex-direction: column;
+            gap: 8px;
+            padding: 10px;
+            max-height: 220px;
+            overflow-y: auto;
+            background: #0f172a;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            z-index: 20;
+        }
+
+        .multi-select-menu.open {
+            display: flex;
+        }
+
+        .multi-select-option {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            color: white;
+            cursor: pointer;
+        }
+
+        .multi-select-option input {
+            margin: 0;
+        }
+
+        /* MAIN */
+        .main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* HEADER */
+        header {
+            padding: 16px 24px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* CHAT */
+        #chat-window {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        /* MESSAGE */
+        .message {
+            display: flex;
+            gap: 10px;
+            max-width: 75%;
+        }
+
+        .message-content {
+            padding: 12px 16px;
+            border-radius: 14px;
+            font-size: 14px;
+            line-height: 1.5;
+            white-space: normal;
+        }
+
+        .user {
+            align-self: flex-end;
+            flex-direction: row-reverse;
+        }
+
+        .user .message-content {
+            background: var(--gradient);
+            color: #020617;
+        }
+
+        .bot .message-content {
+            background: var(--card);
+            border: 1px solid var(--border);
+        }
+
+        .bot .message-content h3,
+        .bot .message-content h4,
+        .bot .message-content p {
+            margin: 0 0 10px 0;
+        }
+
+        .bot .message-content ul {
+            margin: 0 0 10px 18px;
+            padding: 0;
+        }
+
+        .bot .message-content li {
+            margin-bottom: 6px;
+        }
+
+        .bot .message-content strong {
+            color: #e2e8f0;
+        }
+
+        .source-box {
+            margin-top: 12px;
+            padding-top: 10px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .source-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .source-badge {
+            display: inline-flex;
+            align-items: center;
+            width: fit-content;
+            padding: 4px 8px;
+            border-radius: 999px;
+            font-size: 12px;
+            background: rgba(56, 189, 248, 0.14);
+            color: #bae6fd;
+            border: 1px solid rgba(56, 189, 248, 0.2);
+        }
+
+        .language-badge {
+            display: inline-flex;
+            align-items: center;
+            width: fit-content;
+            padding: 4px 8px;
+            border-radius: 999px;
+            font-size: 12px;
+            background: rgba(148, 163, 184, 0.12);
+            color: #cbd5e1;
+            border: 1px solid rgba(148, 163, 184, 0.2);
+        }
+
+        .source-count {
+            font-size: 12px;
+            color: var(--muted);
+            cursor: pointer;
+            user-select: none;
+            list-style: none;
+        }
+
+        .source-details {
+            width: fit-content;
+        }
+
+        .source-count::-webkit-details-marker {
+            display: none;
+        }
+
+        .source-count::before {
+            content: '▶';
+            display: inline-block;
+            margin-right: 6px;
+            font-size: 10px;
+            transition: transform 0.2s ease;
+        }
+
+        .source-details[open] .source-count::before {
+            transform: rotate(90deg);
+        }
+
+        .source-note {
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        .source-list {
+            margin: 6px 0 0 0;
+            padding-left: 18px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .source-list li {
+            margin-bottom: 4px;
+        }
+
+        .source-link {
+            color: #bae6fd;
+            text-decoration: none;
+        }
+
+        .source-link:hover {
+            text-decoration: underline;
+        }
+
+        .answer-actions {
+            margin-top: 12px;
+            display: flex;
+            gap: 8px;
+        }
+
+        .answer-action-btn {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 6px 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .answer-action-btn:hover:not(:disabled) {
+            border-color: rgba(56, 189, 248, 0.4);
+            color: #bae6fd;
+        }
+
+        .answer-action-btn:disabled {
+            cursor: wait;
+            opacity: 0.6;
+        }
+
+        /* AVATAR */
+        .avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: var(--gradient);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+        }
+
+        /* INPUT */
+        .input-area {
+            padding: 16px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            gap: 10px;
+        }
+
+        #user-input {
+            flex: 1;
+            padding: 14px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: #020617;
+            color: white;
+        }
+
+        #send-btn {
+            background: var(--gradient);
+            border: none;
+            padding: 0 20px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        #send-btn:hover {
+            transform: scale(1.05);
+        }
+
+        /* LOADER */
+        .typing {
+            display: flex;
+            gap: 6px;
+            padding: 10px 14px;
+            background: var(--card);
+            border-radius: 12px;
+            border: 1px solid var(--border);
+        }
+
+        .dot {
+            width: 6px;
+            height: 6px;
+            background: #94a3b8;
+            border-radius: 50%;
+            animation: blink 1.4s infinite;
+        }
+
+        .dot:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .dot:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+
+        @keyframes blink {
+
+            0%,
+            80%,
+            100% {
+                opacity: 0.2;
+            }
+
+            40% {
+                opacity: 1;
+            }
+        }
+
+        /* SCROLL */
+        #chat-window::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        #chat-window::-webkit-scrollbar-thumb {
+            background: #334155;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="sidebar">
+        <h2>RAG Chat</h2>
+
+        <div class="config">
+            <div style="font-size: 12px; color: var(--muted); margin-bottom: -5px;">Tenant ID:</div>
+            <input type="text" id="tenant-id" placeholder="Tenant ID" value="default">
+            
+            <div style="font-size: 12px; color: var(--muted); margin-bottom: -5px;">Class Filter:</div>
+            <div class="multi-select">
+                <button type="button" id="class-filter-toggle" class="multi-select-btn">
+                    <span id="class-filter-label" class="multi-select-label">All classes</span>
+                </button>
+                <div id="class-filter-menu" class="multi-select-menu"></div>
+            </div>
+
+            <div style="font-size: 12px; color: var(--muted); margin-bottom: -5px;">Upload Class ID:</div>
+            <input type="text" id="upload-class-id" placeholder="Enter class ID" value="common">
+        </div>
+
+        <div class="upload-section">
+            <h3 style="font-size: 14px; margin: 0 0 10px 0; color: var(--muted)">Upload Document</h3>
+            <input type="file" id="file-upload" accept=".pdf,image/png,image/jpeg" style="display: none;">
+            <button id="upload-btn" class="sidebar-btn" onclick="document.getElementById('file-upload').click()">Choose File...</button>
+            <div id="upload-status" style="font-size: 12px; margin-top: 10px; text-align: center;"></div>
+        </div>
+    </div>
+
+    <div class="main">
+
+        <header>
+            <h1>AI Assistant</h1>
+            <span style="font-size:12px;color:var(--muted)">v2.0</span>
+        </header>
+
+        <div id="chat-window">
+            <div class="message bot">
+                <div class="avatar">🤖</div>
+                <div class="message-content">
+                    Hello! Ask me anything 🚀
+                </div>
+            </div>
+        </div>
+
+        <div class="input-area">
+            <input id="user-input" placeholder="Type your message..." />
+            <button id="send-btn">Send</button>
+        </div>
+
+    </div>
+
+    <script>
+        const chatWindow = document.getElementById('chat-window');
+        const userInput = document.getElementById('user-input');
+        const sendBtn = document.getElementById('send-btn');
+        const tenantIdInput = document.getElementById('tenant-id');
+        const classFilterToggle = document.getElementById('class-filter-toggle');
+        const classFilterLabel = document.getElementById('class-filter-label');
+        const classFilterMenu = document.getElementById('class-filter-menu');
+        const uploadClassInput = document.getElementById('upload-class-id');
+        const ALL_CLASSES_VALUE = '__ALL_CLASSES__';
+        let availableClassIds = [];
+        let tenantLookupTimer = null;
+        let lastClassFilterSelection = [ALL_CLASSES_VALUE];
+
+        function appendMessage(text, role) {
+            const msg = document.createElement('div');
+            msg.className = `message ${role}`;
+
+            const avatar = document.createElement('div');
+            avatar.className = 'avatar';
+            avatar.innerHTML = role === 'user' ? '🧑' : '🤖';
+
+            const content = document.createElement('div');
+            content.className = 'message-content';
+            if (role === 'bot') {
+                content.innerHTML = formatBotResponse(text);
+            } else {
+                content.textContent = text;
+            }
+
+            msg.appendChild(avatar);
+            msg.appendChild(content);
+            chatWindow.appendChild(msg);
+
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+            return content;
+        }
+
+        function escapeHtml(text) {
+            return text
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
+        function formatInline(text) {
+            return escapeHtml(text).replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+        }
+
+        function normalizeResponseText(text) {
+            return text
+                .replace(/\r/g, '')
+                .replace(/^\s+|\s+$/g, '')
+                .replace(/^([A-Za-z]+)\1\b/, '$1')
+                .replace(/\bDefinition(?=[A-Z])/g, '\n\n')
+                .replace(/\bKey Points\s*:?\s*/gi, '\n\nKey Points\n')
+                .replace(/\bSummary\s*:\s*/gi, '\n\nSummary: ')
+                .replace(/(#{1,6}\s*[^\n#]{4,120}?)(?=[A-Z][a-z])/u, '$1\n')
+                .replace(/\s*#{1,6}\s*Key Points\s*:?\s*/iu, '\n\n## Key Points\n')
+                .replace(/\s*#{1,6}\s*Summary\s*:?\s*/iu, '\n\nSummary: ')
+                .replace(/([.?!])\s+-\s+/g, '$1\n- ')
+                .replace(/\.\s+(?=Summary:)/g, '.\n')
+                .replace(/\.\s+(?=Key Points\b)/g, '.\n')
+                .replace(/\n{3,}/g, '\n\n');
+        }
+
+        function detectAnswerLanguage(text) {
+            const sample = (text || '').slice(0, 800);
+            if (!sample.trim()) {
+                return '';
+            }
+
+            const scriptMatchers = [
+                { pattern: /[\u0900-\u097F]/, label: 'Hindi / Marathi' },
+                { pattern: /[\u0A80-\u0AFF]/, label: 'Gujarati' },
+                { pattern: /[\u0A00-\u0A7F]/, label: 'Punjabi' },
+                { pattern: /[\u0980-\u09FF]/, label: 'Bengali' },
+                { pattern: /[\u0B00-\u0B7F]/, label: 'Odia' },
+                { pattern: /[\u0B80-\u0BFF]/, label: 'Tamil' },
+                { pattern: /[\u0C00-\u0C7F]/, label: 'Telugu' },
+                { pattern: /[\u0C80-\u0CFF]/, label: 'Kannada' },
+                { pattern: /[\u0D00-\u0D7F]/, label: 'Malayalam' },
+                { pattern: /[\u0600-\u06FF]/, label: 'Arabic / Urdu' },
+                { pattern: /[\u0400-\u04FF]/, label: 'Cyrillic' },
+                { pattern: /[\uAC00-\uD7AF]/, label: 'Korean' }
+            ];
+
+            for (const matcher of scriptMatchers) {
+                if (matcher.pattern.test(sample)) {
+                    return matcher.label;
+                }
+            }
+
+            if (/[\u3040-\u30FF]/.test(sample)) {
+                return 'Japanese';
+            }
+
+            if (/[\u4E00-\u9FFF]/.test(sample)) {
+                return 'Chinese';
+            }
+
+            const latinWords = sample.toLowerCase().match(/[a-z]+/g) || [];
+            const englishMarkers = new Set(['the', 'is', 'are', 'and', 'of', 'to', 'in', 'for', 'with', 'this', 'that', 'from', 'it', 'as', 'on']);
+            const markerCount = latinWords.filter(word => englishMarkers.has(word)).length;
+
+            if (markerCount >= 2 || (latinWords.length > 0 && markerCount / latinWords.length >= 0.08)) {
+                return 'English';
+            }
+
+            return latinWords.length ? 'Latin Script' : '';
+        }
+
+        function buildSourceInfoHtml(sourceInfo, answerText) {
+            const languageLabel = detectAnswerLanguage(answerText);
+            if ((!sourceInfo || !sourceInfo.label) && !languageLabel) {
+                return '';
+            }
+
+            const safeLabel = sourceInfo && sourceInfo.label ? escapeHtml(sourceInfo.label) : '';
+            const sourceCount = sourceInfo && Number.isFinite(sourceInfo.sourceCount) ? sourceInfo.sourceCount : 0;
+            const sources = sourceInfo && Array.isArray(sourceInfo.sources) ? sourceInfo.sources : [];
+
+            let html = '<div class="source-box">';
+            html += '<div class="source-meta">';
+            if (safeLabel) {
+                html += `<div class="source-badge">${safeLabel}</div>`;
+            }
+            if (languageLabel) {
+                html += `<div class="language-badge">Language: ${escapeHtml(languageLabel)}</div>`;
+            }
+            html += '</div>';
+
+            if (sourceInfo && !sourceInfo.rag) {
+                if (sourceCount > 0) {
+                    html += `<details class="source-details"><summary class="source-count">${sourceCount} source(s)</summary>`;
+                    html += '<ul class="source-list">';
+                    for (const source of sources) {
+                        const label = escapeHtml(source.label || 'Source');
+                        if (source.url) {
+                            html += `<li><a class="source-link" href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">${label}</a></li>`;
+                        } else {
+                            html += `<li>${label}</li>`;
+                        }
+                    }
+                    html += '</ul></details>';
+                } else {
+                    html += '<div class="source-note">No external source returned for this answer.</div>';
+                }
+            }
+
+            html += '</div>';
+            return html;
+        }
+
+        function splitKeyPointCandidates(text) {
+            return text
+                .replace(/\s+-\s+/g, '\n- ')
+                .replace(/(?<=[a-z0-9])\.\s+(?=[A-Z][a-z]+:)/g, '.\n')
+                .replace(/(?<=[a-z0-9])\.\s+(?=[A-Z][a-z]+\s+(?:is|are|was|were|acts|plays|has|includes)\b)/g, '.\n')
+                .split(/\n-\s+|\n/)
+                .map(item => item.replace(/^-\s*/, '').trim())
+                .filter(Boolean);
+        }
+
+        function buildAnswerActionsHtml() {
+            return `
+                <div class="answer-actions">
+                    <button type="button" class="answer-action-btn more-answer-btn">More Answer</button>
+                </div>
+            `;
+        }
+
+        function formatBotResponse(text, sourceInfo, isComplete = false) {
+            const normalized = normalizeResponseText(text);
+            const summaryMatch = normalized.match(/(?:^|\n)Summary:\s*([\s\S]*)$/i);
+            const summaryText = summaryMatch ? summaryMatch[1].trim() : '';
+            const withoutSummary = summaryMatch
+                ? normalized.slice(0, summaryMatch.index).trim()
+                : normalized;
+
+            const keyPointsMatch = withoutSummary.match(/(?:^|\n)(?:##\s*)?Key Points\s*([\s\S]*)$/i);
+            const keyPointsRaw = keyPointsMatch ? keyPointsMatch[1].trim() : '';
+            const beforeKeyPoints = keyPointsMatch
+                ? withoutSummary.slice(0, keyPointsMatch.index).trim()
+                : withoutSummary;
+
+            const headingMatch = beforeKeyPoints.match(/^#{1,6}\s*(.+)$/m);
+            let headingText = headingMatch ? headingMatch[1].trim() : '';
+            let bodyText = beforeKeyPoints;
+
+            if (headingMatch) {
+                bodyText = beforeKeyPoints.replace(headingMatch[0], '').trim();
+            } else {
+                const plainParts = beforeKeyPoints.split(/\n{2,}|\n/).map(part => part.trim()).filter(Boolean);
+                if (plainParts.length > 1) {
+                    headingText = plainParts[0];
+                    bodyText = plainParts.slice(1).join('\n\n');
+                } else {
+                    const sentenceMatch = beforeKeyPoints.match(/^([^.!?\n]{3,80})[.!?]?\s+(.*)$/s);
+                    if (sentenceMatch) {
+                        headingText = sentenceMatch[1].trim();
+                        bodyText = sentenceMatch[2].trim();
+                    }
+                }
+            }
+
+            const paragraphs = bodyText
+                .split(/\n{2,}|\n/)
+                .map(part => part.trim())
+                .filter(Boolean);
+
+            const keyPoints = keyPointsRaw
+                ? keyPointsRaw
+                    .split(/\n{2,}/)
+                    .flatMap(item => splitKeyPointCandidates(item))
+                    .filter(Boolean)
+                : [];
+
+            let html = '';
+
+            if (headingText) {
+                html += `<h3>${formatInline(headingText)}</h3>`;
+            }
+
+            for (const paragraph of paragraphs) {
+                html += `<p>${formatInline(paragraph)}</p>`;
+            }
+
+            if (keyPoints.length) {
+                html += '<h4>Key Points</h4><ul>';
+                for (const point of keyPoints) {
+                    html += `<li>${formatInline(point)}</li>`;
+                }
+                html += '</ul>';
+            }
+
+            if (summaryText) {
+                html += `<p><strong>Summary:</strong> ${formatInline(summaryText)}</p>`;
+            }
+
+            const bodyHtml = html || `<p>${formatInline(normalized)}</p>`;
+            return bodyHtml + buildSourceInfoHtml(sourceInfo, normalized) + (isComplete && normalized ? buildAnswerActionsHtml() : '');
+        }
+
+        function renderBotContent(content, sourceInfo, isComplete = false) {
+            content.dataset.complete = isComplete ? 'true' : 'false';
+            content.innerHTML = formatBotResponse(content.dataset.rawText || '', sourceInfo, isComplete);
+        }
+
+        /* LOADER */
+        function showTypingLoader() {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'message bot';
+
+            const avatar = document.createElement('div');
+            avatar.className = 'avatar';
+            avatar.innerHTML = '🤖';
+
+            const typing = document.createElement('div');
+            typing.className = 'typing';
+            typing.innerHTML = `
+        <div class="dot"></div>
+        <div class="dot"></div>
+        <div class="dot"></div>
+    `;
+
+            wrapper.appendChild(avatar);
+            wrapper.appendChild(typing);
+            chatWindow.appendChild(wrapper);
+
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+
+            return wrapper;
+        }
+
+        async function streamBotAnswer(requestMessage, originalQuestion) {
+            const loader = showTypingLoader();
+            let botContent = null;
+            let firstChunk = true;
+            let sourceInfo = null;
+
+            sendBtn.disabled = true;
+
+            try {
+                const response = await fetch('/api/rag/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        message: requestMessage,
+                        tenantId: getTenantId(),
+                        classIds: getSelectedChatClassIds()
+                    })
+                });
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    const chunk = decoder.decode(value);
+                    const lines = chunk.split('\n');
+
+                    for (const line of lines) {
+                        if (line.startsWith('data:')) {
+                            const rawPayload = line.substring(5);
+                            const metadataPayload = rawPayload.trimStart();
+
+                            if (metadataPayload.startsWith('__SOURCE__')) {
+                                sourceInfo = JSON.parse(metadataPayload.substring('__SOURCE__'.length));
+                                if (botContent) {
+                                    botContent.dataset.sourceInfo = JSON.stringify(sourceInfo);
+                                    renderBotContent(botContent, sourceInfo, false);
+                                }
+                                continue;
+                            }
+
+                            if (firstChunk) {
+                                loader.remove();
+                                botContent = appendMessage('', 'bot');
+                                botContent.dataset.question = originalQuestion;
+                                botContent.dataset.rawText = '';
+                                firstChunk = false;
+                            }
+
+                            const currentText = botContent.dataset.rawText || '';
+                            const nextText = currentText + rawPayload;
+                            botContent.dataset.rawText = nextText;
+                            botContent.dataset.sourceInfo = sourceInfo ? JSON.stringify(sourceInfo) : '';
+                            renderBotContent(botContent, sourceInfo, false);
+                            chatWindow.scrollTop = chatWindow.scrollHeight;
+                        }
+                    }
+                }
+
+                if (botContent) {
+                    renderBotContent(botContent, sourceInfo, true);
+                }
+
+            } catch (err) {
+                loader.remove();
+                appendMessage("Error: " + err.message, 'bot');
+            } finally {
+                sendBtn.disabled = false;
+            }
+        }
+
+        async function sendMessage() {
+            const message = userInput.value.trim();
+            if (!message) return;
+
+            appendMessage(message, 'user');
+            userInput.value = '';
+            await streamBotAnswer(message, message);
+        }
+
+        function buildMoreAnswerPrompt(question, currentAnswer) {
+            return [
+                `Original question: ${question}`,
+                `Current answer: ${currentAnswer}`,
+                'Provide a more detailed answer to the same question.',
+                'Expand the explanation with more details, more key points, and clearer structure.',
+                'If the answer comes from provided documents, stay grounded in those documents.'
+            ].join('\n\n');
+        }
+
+        sendBtn.onclick = sendMessage;
+
+        userInput.addEventListener("keypress", e => {
+            if (e.key === "Enter") sendMessage();
+        });
+
+        chatWindow.addEventListener('click', async (event) => {
+            const button = event.target.closest('.more-answer-btn');
+            if (!button) {
+                return;
+            }
+
+            const content = button.closest('.message-content');
+            if (!content || content.dataset.loadingMore === 'true') {
+                return;
+            }
+
+            const question = content.dataset.question || '';
+            const currentAnswer = content.dataset.rawText || '';
+            if (!question || !currentAnswer) {
+                return;
+            }
+
+            content.dataset.loadingMore = 'true';
+            button.disabled = true;
+            button.textContent = 'Loading...';
+
+            try {
+                await streamBotAnswer(buildMoreAnswerPrompt(question, currentAnswer), question);
+            } finally {
+                content.dataset.loadingMore = 'false';
+                button.disabled = false;
+                button.textContent = 'More Answer';
+            }
+        });
+
+        const fileUpload = document.getElementById('file-upload');
+        const uploadStatus = document.getElementById('upload-status');
+        let uploadStatusPoller;
+
+        function getTenantId() {
+            return tenantIdInput.value.trim() || 'default';
+        }
+
+        function getSelectedFilterValues() {
+            return Array.from(classFilterMenu.querySelectorAll('input[type="checkbox"]:checked'))
+                .map(input => input.value);
+        }
+
+        function getSelectedChatClassIds() {
+            const selectedValues = getSelectedFilterValues();
+            if (!selectedValues.length || selectedValues.includes(ALL_CLASSES_VALUE)) {
+                return availableClassIds.length ? [...availableClassIds] : ['common'];
+            }
+
+            return selectedValues;
+        }
+
+        function updateClassFilterLabel() {
+            const selectedValues = getSelectedFilterValues();
+
+            if (!selectedValues.length || selectedValues.includes(ALL_CLASSES_VALUE)) {
+                classFilterLabel.textContent = 'All classes';
+                return;
+            }
+
+            classFilterLabel.textContent = selectedValues.join(', ');
+        }
+
+        function syncClassFilterSelection() {
+            const selectedValues = getSelectedFilterValues();
+            const hadAllSelected = lastClassFilterSelection.includes(ALL_CLASSES_VALUE);
+            const hasAllSelected = selectedValues.includes(ALL_CLASSES_VALUE);
+
+            if (!selectedValues.length) {
+                const allCheckbox = classFilterMenu.querySelector(`input[value="${ALL_CLASSES_VALUE}"]`);
+                if (allCheckbox) {
+                    allCheckbox.checked = true;
+                }
+                lastClassFilterSelection = [ALL_CLASSES_VALUE];
+                updateClassFilterLabel();
+                return;
+            }
+
+            if (hasAllSelected && selectedValues.length > 1) {
+                const keepAllSelected = !hadAllSelected || lastClassFilterSelection.length > 1;
+                for (const checkbox of classFilterMenu.querySelectorAll('input[type="checkbox"]')) {
+                    checkbox.checked = keepAllSelected
+                        ? checkbox.value === ALL_CLASSES_VALUE
+                        : checkbox.value !== ALL_CLASSES_VALUE && selectedValues.includes(checkbox.value);
+                }
+            }
+
+            lastClassFilterSelection = getSelectedFilterValues();
+            updateClassFilterLabel();
+        }
+
+        function renderClassSelectors(classIds) {
+            const previousChatSelection = getSelectedFilterValues();
+            const previousUploadValue = uploadClassInput.value.trim();
+
+            availableClassIds = classIds.length ? classIds : ['common'];
+
+            classFilterMenu.innerHTML = '';
+
+            const allOption = document.createElement('label');
+            allOption.className = 'multi-select-option';
+            allOption.innerHTML = `<input type="checkbox" value="${ALL_CLASSES_VALUE}"><span>All classes</span>`;
+            classFilterMenu.appendChild(allOption);
+
+            for (const classId of availableClassIds) {
+                const option = document.createElement('label');
+                option.className = 'multi-select-option';
+                option.innerHTML = `<input type="checkbox" value="${classId}"><span>${classId}</span>`;
+                classFilterMenu.appendChild(option);
+            }
+
+            const validPreviousChatSelection = previousChatSelection.filter(value =>
+                value === ALL_CLASSES_VALUE || availableClassIds.includes(value)
+            );
+
+            if (validPreviousChatSelection.length) {
+                for (const checkbox of classFilterMenu.querySelectorAll('input[type="checkbox"]')) {
+                    checkbox.checked = validPreviousChatSelection.includes(checkbox.value);
+                }
+            } else {
+                const allCheckbox = classFilterMenu.querySelector(`input[value="${ALL_CLASSES_VALUE}"]`);
+                if (allCheckbox) {
+                    allCheckbox.checked = true;
+                }
+            }
+            lastClassFilterSelection = getSelectedFilterValues();
+            updateClassFilterLabel();
+
+            if (!previousUploadValue || previousUploadValue === 'common') {
+                if (availableClassIds.length === 1) {
+                    uploadClassInput.value = availableClassIds[0];
+                } else if (!previousUploadValue) {
+                    uploadClassInput.value = 'common';
+                }
+            }
+        }
+
+        async function loadClassIds() {
+            try {
+                const response = await fetch(`/api/rag/class-ids?tenantId=${encodeURIComponent(getTenantId())}`);
+                if (!response.ok) {
+                    throw new Error('Failed to load class IDs');
+                }
+
+                const result = await response.json();
+                renderClassSelectors(Array.isArray(result.classIds) ? result.classIds : []);
+            } catch (err) {
+                renderClassSelectors(['common']);
+                console.error('Failed to load class IDs', err);
+            }
+        }
+
+        async function readUploadError(response, fallbackMessage) {
+            try {
+                const result = await response.json();
+                if (result && typeof result.status === 'string' && result.status.trim()) {
+                    return result.status;
+                }
+            } catch (err) {
+                console.error('Failed to parse upload error response', err);
+            }
+
+            return fallbackMessage;
+        }
+
+        function stopUploadPolling() {
+            if (uploadStatusPoller) {
+                clearInterval(uploadStatusPoller);
+                uploadStatusPoller = null;
+            }
+        }
+
+        function startUploadPolling(jobId) {
+            stopUploadPolling();
+            uploadStatusPoller = setInterval(async () => {
+                try {
+                    const response = await fetch(`/api/rag/upload-status/${jobId}`);
+                    if (!response.ok) throw new Error('Status check failed');
+
+                    const result = await response.json();
+                    uploadStatus.textContent = result.status;
+
+                    if (result.state === 'completed') {
+                        uploadStatus.style.color = '#10b981';
+                        stopUploadPolling();
+                    } else if (result.state === 'failed' || result.state === 'not_found') {
+                        uploadStatus.style.color = '#ef4444';
+                        stopUploadPolling();
+                    } else {
+                        uploadStatus.style.color = 'var(--muted)';
+                    }
+                } catch (err) {
+                    uploadStatus.textContent = err.message;
+                    uploadStatus.style.color = '#ef4444';
+                    stopUploadPolling();
+                }
+            }, 1500);
+        }
+
+        fileUpload.addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const endpoint = file.type === 'application/pdf' ? '/api/rag/upload-pdf' : '/api/rag/upload-image';
+            
+            const formData = new FormData();
+            formData.append('file', file);
+            
+            formData.append('tenantId', getTenantId());
+            formData.append('classId', uploadClassInput.value.trim() || 'common');
+
+            uploadStatus.textContent = 'Uploading...';
+            uploadStatus.style.color = 'var(--muted)';
+
+            try {
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    throw new Error(await readUploadError(response, 'Upload failed'));
+                }
+                
+                const result = await response.json();
+                uploadStatus.textContent = result.status;
+                uploadStatus.style.color = result.state === 'completed' ? '#10b981' : 'var(--muted)';
+
+                if (result.jobId && result.state === 'processing') {
+                    startUploadPolling(result.jobId);
+                }
+            } catch (err) {
+                stopUploadPolling();
+                uploadStatus.textContent = err.message;
+                uploadStatus.style.color = '#ef4444';
+            } finally {
+                fileUpload.value = '';
+            }
+        });
+
+        classFilterToggle.addEventListener('click', () => {
+            classFilterMenu.classList.toggle('open');
+        });
+
+        classFilterMenu.addEventListener('change', syncClassFilterSelection);
+
+        document.addEventListener('click', (event) => {
+            if (!classFilterMenu.contains(event.target) && !classFilterToggle.contains(event.target)) {
+                classFilterMenu.classList.remove('open');
+            }
+        });
+
+        tenantIdInput.addEventListener('input', () => {
+            window.clearTimeout(tenantLookupTimer);
+            tenantLookupTimer = window.setTimeout(loadClassIds, 350);
+        });
+
+        tenantIdInput.addEventListener('blur', loadClassIds);
+
+        renderClassSelectors(['common']);
+        loadClassIds();
+    </script>
+
+</body>
+
+</html>

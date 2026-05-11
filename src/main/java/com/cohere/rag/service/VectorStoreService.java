@@ -31,13 +31,15 @@ public class VectorStoreService {
 
     @Transactional
     public void addDocuments(List<String> contents, String title, String tenantId, String classId) {
-        if (contents.isEmpty())
+        List<String> sanitizedContents = sanitizeContents(contents);
+        if (sanitizedContents.isEmpty()) {
             return;
+        }
 
         int batchSize = 90;
-        for (int i = 0; i < contents.size(); i += batchSize) {
-            int end = Math.min(i + batchSize, contents.size());
-            List<String> batch = contents.subList(i, end);
+        for (int i = 0; i < sanitizedContents.size(); i += batchSize) {
+            int end = Math.min(i + batchSize, sanitizedContents.size());
+            List<String> batch = sanitizedContents.subList(i, end);
             List<List<Double>> cohereEmbeddings = cohereService.getEmbeddings(batch, EmbedInputType.SEARCH_DOCUMENT);
             List<StoredDocument> storedDocuments = new ArrayList<>(batch.size());
             for (int j = 0; j < batch.size(); j++) {
@@ -53,7 +55,7 @@ public class VectorStoreService {
     }
 
     public void indexLongText(String text, String title, String tenantId, String classId) {
-        List<String> chunks = chunkText(text, 1500, 300);
+        List<String> chunks = chunkText(sanitizeText(text), 1500, 300);
         addDocuments(chunks, title, tenantId, classId);
     }
 
@@ -192,5 +194,35 @@ public class VectorStoreService {
             builder.append(embedding.get(i));
         }
         return builder.append(']').toString();
+    }
+
+    static String sanitizeText(String text) {
+        if (text == null || text.isEmpty()) {
+            return "";
+        }
+
+        StringBuilder sanitized = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++) {
+            char current = text.charAt(i);
+            if (current == '\u0000') {
+                continue;
+            }
+            if (Character.isISOControl(current) && current != '\n' && current != '\r' && current != '\t') {
+                continue;
+            }
+            sanitized.append(current);
+        }
+        return sanitized.toString().trim();
+    }
+
+    private List<String> sanitizeContents(List<String> contents) {
+        List<String> sanitizedContents = new ArrayList<>(contents.size());
+        for (String content : contents) {
+            String sanitized = sanitizeText(content);
+            if (!sanitized.isEmpty()) {
+                sanitizedContents.add(sanitized);
+            }
+        }
+        return sanitizedContents;
     }
 }

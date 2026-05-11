@@ -1,4 +1,4 @@
-package com.cohere.rag.controller;
+package com.cohere.rag.exception;
 
 public class UploadRequestException extends RuntimeException {
 

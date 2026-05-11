@@ -1,4 +1,4 @@
-package com.cohere.rag.controller;
+package com.cohere.rag.exception;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ExceptionHandler;

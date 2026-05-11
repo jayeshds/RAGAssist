@@ -1,5 +1,6 @@
 package com.cohere.rag.controller;
 
+import com.cohere.rag.exception.UploadRequestException;
 import com.cohere.rag.model.AnswerSourceInfo;
 import com.cohere.rag.model.AnswerSourceItem;
 import com.fasterxml.jackson.core.JsonProcessingException;

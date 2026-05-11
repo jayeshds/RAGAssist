@@ -16,7 +16,6 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
-import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -24,7 +23,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class PDFService {
 
-    private final CohereService cohereService;
+    private final OCRService ocrService;
     private static final int OCR_PAGE_TEXT_THRESHOLD = 40;
 
     public String extractText(MultipartFile file) throws IOException {
@@ -99,9 +98,7 @@ public class PDFService {
                 BufferedImage bufferedImage = image.getImage();
                 ByteArrayOutputStream baos = new ByteArrayOutputStream();
                 ImageIO.write(bufferedImage, "png", baos);
-                String base64Image = Base64.getEncoder().encodeToString(baos.toByteArray());
-
-                String ocrResult = cohereService.extractTextFromImage(base64Image);
+                String ocrResult = ocrService.extractText(baos.toByteArray(), "page-" + pageNumber + ".png");
                 if (ocrResult != null && !ocrResult.isBlank()) {
                     target.append("\n--- [Detected Image on Page ").append(pageNumber)
                             .append(" OCR Content] ---\n")

@@ -6,6 +6,7 @@ import com.cohere.rag.model.StoredDocument;
 import com.cohere.rag.repository.StoredDocumentRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +26,15 @@ public class VectorStoreService {
     private final StoredDocumentRepository storedDocumentRepository;
     private final JdbcTemplate jdbcTemplate;
 
+    @Value("${app.rag.embed-batch-size:48}")
+    private int embedBatchSize;
+
+    @Value("${app.rag.chunk-size:2200}")
+    private int chunkSize;
+
+    @Value("${app.rag.chunk-overlap:250}")
+    private int chunkOverlap;
+
     public void addDocument(String content, String tenantId, String classId) {
         addDocuments(List.of(content), null, tenantId, classId);
     }
@@ -36,7 +46,7 @@ public class VectorStoreService {
             return;
         }
 
-        int batchSize = 90;
+        int batchSize = Math.max(1, embedBatchSize);
         for (int i = 0; i < sanitizedContents.size(); i += batchSize) {
             int end = Math.min(i + batchSize, sanitizedContents.size());
             List<String> batch = sanitizedContents.subList(i, end);
@@ -55,7 +65,7 @@ public class VectorStoreService {
     }
 
     public void indexLongText(String text, String title, String tenantId, String classId) {
-        List<String> chunks = chunkText(sanitizeText(text), 1500, 300);
+        List<String> chunks = chunkText(sanitizeText(text), chunkSize, chunkOverlap);
         addDocuments(chunks, title, tenantId, classId);
     }
 

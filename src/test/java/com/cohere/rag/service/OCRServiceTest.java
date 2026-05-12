@@ -15,7 +15,7 @@ class OCRServiceTest {
     void extractsTextViaTesseractCommand() throws IOException {
         CapturingProcessExecutor processExecutor = new CapturingProcessExecutor(
                 new ProcessExecutor.ProcessResult(0, "Hello OCR\n", ""));
-        OCRService service = new OCRService("tesseract", "eng", 6, processExecutor);
+        OCRService service = new OCRService("tesseract", "eng", 6, "", processExecutor);
 
         String text = service.extractText("sample".getBytes(), "receipt.png");
 
@@ -28,11 +28,27 @@ class OCRServiceTest {
     void surfacesTesseractFailure() {
         CapturingProcessExecutor processExecutor = new CapturingProcessExecutor(
                 new ProcessExecutor.ProcessResult(1, "", "language data missing"));
-        OCRService service = new OCRService("tesseract", "eng", 3, processExecutor);
+        OCRService service = new OCRService("tesseract", "eng", 3, "", processExecutor);
 
         assertThatThrownBy(() -> service.extractText("sample".getBytes(), "receipt.png"))
                 .isInstanceOf(RuntimeException.class)
                 .hasMessageContaining("language data missing");
+    }
+
+    @Test
+    void passesConfiguredTessdataPrefixToTesseract() throws IOException {
+        CapturingProcessExecutor processExecutor = new CapturingProcessExecutor(
+                new ProcessExecutor.ProcessResult(0, "Hello OCR\n", ""));
+        OCRService service = new OCRService("tesseract", "eng", 3, "/tmp", processExecutor) {
+            @Override
+            protected boolean isValidTessdataDirectory(String prefix) {
+                return "/tmp".equals(prefix);
+            }
+        };
+
+        service.extractText("sample".getBytes(), "receipt.png");
+
+        assertThat(processExecutor.environment()).containsEntry("TESSDATA_PREFIX", "/tmp");
     }
 
     private static final class CapturingProcessExecutor extends ProcessExecutor {
@@ -55,7 +71,6 @@ class OCRServiceTest {
             return command;
         }
 
-        @SuppressWarnings("unused")
         private Map<String, String> environment() {
             return environment;
         }

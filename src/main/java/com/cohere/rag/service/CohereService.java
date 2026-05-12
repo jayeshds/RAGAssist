@@ -64,6 +64,12 @@ public class CohereService {
     @Value("${cohere.model:command-r-plus}")
     private String model;
 
+    @Value("${app.cohere.embed.max-retries:4}")
+    private int embedMaxRetries;
+
+    @Value("${app.cohere.embed.initial-backoff-ms:2000}")
+    private long embedInitialBackoffMs;
+
     private Cohere cohere;
 
     @PostConstruct
@@ -72,16 +78,33 @@ public class CohereService {
     }
 
     public List<List<Double>> getEmbeddings(List<String> texts, EmbedInputType inputType) {
-        EmbedResponse response = cohere.embed(
-                EmbedRequest.builder()
-                        .texts(texts)
-                        .model("embed-multilingual-v3.0")
-                        .inputType(inputType)
-                        .build());
+        long backoffMs = Math.max(250L, embedInitialBackoffMs);
 
-        return response.getEmbeddingsFloats()
-                .map(EmbedFloatsResponse::getEmbeddings)
-                .orElse(Collections.emptyList());
+        for (int attempt = 0; attempt <= embedMaxRetries; attempt++) {
+            try {
+                EmbedResponse response = cohere.embed(
+                        EmbedRequest.builder()
+                                .texts(texts)
+                                .model("embed-multilingual-v3.0")
+                                .inputType(inputType)
+                                .build());
+
+                return response.getEmbeddingsFloats()
+                        .map(EmbedFloatsResponse::getEmbeddings)
+                        .orElse(Collections.emptyList());
+            } catch (RuntimeException exception) {
+                if (!isRateLimitError(exception) || attempt == embedMaxRetries) {
+                    throw exception;
+                }
+
+                System.err.println("WARN: Cohere embed rate-limited. Retrying in " + backoffMs
+                        + "ms (attempt " + (attempt + 1) + "/" + embedMaxRetries + ")");
+                sleep(backoffMs);
+                backoffMs *= 2;
+            }
+        }
+
+        return Collections.emptyList();
     }
 
     public String chat(String message, List<Message> chatHistory, List<ChatConnector> connectors) {
@@ -167,6 +190,34 @@ public class CohereService {
                 User question:
                 %s
                 """.formatted(answerLanguage, answerLanguage, message);
+    }
+
+    private boolean isRateLimitError(Throwable throwable) {
+        Throwable current = throwable;
+        while (current != null) {
+            String message = current.getMessage();
+            if (message != null) {
+                String normalized = message.toLowerCase();
+                if (normalized.contains("429")
+                        || normalized.contains("rate limit")
+                        || normalized.contains("rate-limit")
+                        || normalized.contains("too many requests")
+                        || normalized.contains("toomanyrequestserror")) {
+                    return true;
+                }
+            }
+            current = current.getCause();
+        }
+        return false;
+    }
+
+    private void sleep(long durationMs) {
+        try {
+            Thread.sleep(durationMs);
+        } catch (InterruptedException interruptedException) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException("Interrupted while waiting to retry Cohere embed request", interruptedException);
+        }
     }
 
     public String extractTextFromImage(String base64Image) {

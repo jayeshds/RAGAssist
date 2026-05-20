@@ -18,6 +18,8 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -157,8 +159,10 @@ public class ChatController {
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "tenantId", defaultValue = "default") String tenantId,
             @RequestParam(value = "classId", defaultValue = "common") String classId) throws IOException {
+        Path tempFile = Files.createTempFile("ragassist-upload-", ".pdf");
+        file.transferTo(tempFile);
         var job = uploadProcessingService.startPdfUpload(
-                file.getBytes(),
+                tempFile,
                 file.getOriginalFilename(),
                 tenantId,
                 classId);
